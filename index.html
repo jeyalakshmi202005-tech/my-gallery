@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Gallery</title>
+<style>
+  /* =========================================================
+     1. COLOR TOKENS — light blue mobile-app theme
+     ========================================================= */
+  :root{
+    --bg:           #eaf4ff;   /* app background, pale blue */
+    --bg-card:      #ffffff;   /* photo tile background */
+    --primary:      #4aa3ff;   /* main accent blue */
+    --primary-dark: #2f7fd6;   /* pressed / active state */
+    --primary-soft: #d6ebff;   /* chip background, unselected */
+    --text-dark:    #173657;   /* headings */
+    --text-mid:     #4d6a8a;   /* secondary text */
+    --text-light:   #8fa9c4;   /* placeholder text */
+    --white:        #ffffff;
+    --shadow:       0 4px 14px rgba(74,163,255,0.18);
+    --radius-lg:    22px;
+    --radius-md:    14px;
+    --radius-sm:    10px;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  body{
+    font-family: 'Segoe UI', Roboto, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text-dark);
+    display:flex;
+    justify-content:center;
+    min-height:100vh;
+  }
+
+  /* =========================================================
+     2. APP SHELL
+     ---------------------------------------------------------
+     Mobile (≤768px): constrained "phone" width, bottom nav,
+     3-col grid — looks like a native app.
+     Desktop (>768px): full-width layout, header bar instead
+     of bottom nav, multi-column grid — looks like a real
+     website, not a stretched phone screen.
+     ========================================================= */
+  .phone{
+    width:100%;
+    max-width:420px;
+    min-height:100vh;
+    background: var(--bg);
+    display:flex;
+    flex-direction:column;
+    position:relative;
+    overflow-x:hidden;
+    margin:0 auto;
+  }
+
+  /* =========================================================
+     2b. DESKTOP TAB SWITCHER — hidden on mobile (bottom-nav
+     handles tabs there); shown on desktop since bottom-nav
+     is hidden there.
+     ========================================================= */
+  .desktop-tabs{ display:none; }
+
+  /* =========================================================
+     3. TOP BAR
+     ========================================================= */
+  .topbar{
+    padding:22px 18px 10px;
+    background: linear-gradient(180deg, #cfe8ff 0%, var(--bg) 100%);
+    position:sticky;
+    top:0;
+    z-index:20;
+  }
+  .topbar h1{
+    font-size:24px;
+    font-weight:700;
+    color: var(--text-dark);
+    margin-bottom:4px;
+  }
+  .topbar p{
+    font-size:13px;
+    color: var(--text-mid);
+    margin-bottom:16px;
+  }
+
+  /* search bar */
+  .search-wrap{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background: var(--white);
+    border-radius: 16px;
+    padding:12px 16px;
+    box-shadow: var(--shadow);
+  }
+  .search-wrap svg{ flex-shrink:0; }
+  .search-wrap input{
+    border:none;
+    outline:none;
+    font-size:14px;
+    width:100%;
+    background:transparent;
+    color:var(--text-dark);
+  }
+  .search-wrap input::placeholder{ color: var(--text-light); }
+
+  /* =========================================================
+     4. CATEGORY FILTER CHIPS
+     ========================================================= */
+  .chip-row{
+    display:flex;
+    gap:10px;
+    overflow-x:auto;
+    padding:16px 18px 14px;
+    scrollbar-width:none;
+  }
+  .chip-row::-webkit-scrollbar{ display:none; }
+
+  .chip{
+    flex-shrink:0;
+    padding:9px 16px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    border:none;
+    transition: background .25s ease, color .25s ease, transform .15s ease;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+  }
+  .chip:hover{ transform: translateY(-2px); }
+  .chip.active{
+    background: var(--primary);
+    color: var(--white);
+    box-shadow: var(--shadow);
+  }
+
+  /* =========================================================
+     5. GALLERY GRID
+     ========================================================= */
+  .gallery-wrap{
+    flex:1;
+    padding: 4px 14px 90px;
+  }
+  .count-label{
+    font-size:12px;
+    color: var(--text-mid);
+    margin: 4px 4px 12px;
+    font-weight:600;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:8px;
+  }
+
+  .tile{
+    position:relative;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--radius-sm);
+    overflow:hidden;
+    cursor:pointer;
+    background: var(--bg-card);
+    box-shadow: 0 2px 6px rgba(74,163,255,0.12);
+    transform: scale(1);
+    transition: transform .25s ease, box-shadow .25s ease;
+    opacity:0;
+    animation: tileIn .4s ease forwards;
+  }
+  @keyframes tileIn{
+    from{ opacity:0; transform: translateY(8px) scale(.95); }
+    to{ opacity:1; transform: translateY(0) scale(1); }
+  }
+  .tile:hover{
+    transform: scale(1.04);
+    box-shadow: 0 8px 18px rgba(74,163,255,0.30);
+    z-index:2;
+  }
+  .tile svg{
+    width:100%;
+    height:100%;
+    display:block;
+    transition: transform .35s ease;
+  }
+  .tile:hover svg{ transform: scale(1.08); }
+
+  .tile .badge{
+    position:absolute;
+    bottom:6px;
+    left:6px;
+    background: rgba(0,0,0,0.45);
+    color:#fff;
+    font-size:9px;
+    font-weight:600;
+    padding:3px 7px;
+    border-radius:999px;
+    backdrop-filter: blur(2px);
+  }
+
+  .empty-state{
+    text-align:center;
+    padding: 60px 20px;
+    color: var(--text-mid);
+    display:none;
+  }
+  .empty-state.show{ display:block; }
+  .empty-state svg{ margin-bottom:14px; }
+  .empty-state h3{ font-size:16px; color:var(--text-dark); margin-bottom:6px; }
+  .empty-state p{ font-size:13px; }
+
+  /* =========================================================
+     6. BOTTOM NAV (decorative, mobile app feel)
+     ========================================================= */
+  .bottom-nav{
+    position:fixed;
+    bottom:0;
+    width:100%;
+    max-width:420px;
+    background: var(--white);
+    display:flex;
+    justify-content:space-around;
+    padding:12px 0 16px;
+    box-shadow: 0 -4px 16px rgba(74,163,255,0.15);
+    z-index:30;
+  }
+  .nav-item{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:3px;
+    color: var(--text-light);
+    font-size:10px;
+    font-weight:600;
+    background:none;
+    border:none;
+    cursor:pointer;
+    padding:4px 10px;
+    font-family:inherit;
+    transition: color .2s ease, transform .15s ease;
+  }
+  .nav-item:hover{ color: var(--primary-dark); }
+  .nav-item:active{ transform: scale(0.92); }
+  .nav-item.active{ color: var(--primary); }
+
+  /* =========================================================
+     6b. ALBUMS + PROFILE PAGES (shared page header)
+     ========================================================= */
+  .view-page{
+    padding: 22px 18px 90px;
+    animation: tileIn .35s ease forwards;
+  }
+  .page-header{ margin-bottom:18px; }
+  .page-header h1{ font-size:24px; font-weight:700; color:var(--text-dark); margin-bottom:4px; }
+  .page-header p{ font-size:13px; color:var(--text-mid); }
+
+  /* Albums: one card per category */
+  .album-list{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .album-card{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    background: var(--white);
+    border-radius: var(--radius-md);
+    padding:12px;
+    cursor:pointer;
+    box-shadow: 0 2px 8px rgba(74,163,255,0.12);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .album-card:hover{
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(74,163,255,0.22);
+  }
+  .album-cover{
+    width:64px;
+    height:64px;
+    border-radius: var(--radius-sm);
+    overflow:hidden;
+    flex-shrink:0;
+  }
+  .album-cover svg{ width:100%; height:100%; display:block; }
+  .album-meta{ flex:1; min-width:0; }
+  .album-meta .a-name{ font-size:15px; font-weight:700; color:var(--text-dark); }
+  .album-meta .a-count{ font-size:12px; color:var(--text-mid); margin-top:2px; }
+  .album-arrow{ color: var(--text-light); flex-shrink:0; }
+
+  /* Profile */
+  .profile-card{
+    background: var(--white);
+    border-radius: var(--radius-lg);
+    padding:28px 20px;
+    text-align:center;
+    box-shadow: var(--shadow);
+    margin-bottom:18px;
+  }
+  .profile-avatar{
+    width:64px;
+    height:64px;
+    border-radius:50%;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin:0 auto 12px;
+  }
+  .profile-name{ font-size:17px; font-weight:700; color:var(--text-dark); }
+  .profile-sub{ font-size:12px; color:var(--text-mid); margin-top:3px; }
+
+  .profile-stats{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap:10px;
+  }
+  .stat-card{
+    background: var(--white);
+    border-radius: var(--radius-md);
+    padding:16px 8px;
+    text-align:center;
+    box-shadow: 0 2px 8px rgba(74,163,255,0.10);
+  }
+  .stat-card .num{ font-size:20px; font-weight:700; color:var(--primary-dark); }
+  .stat-card .lbl{ font-size:11px; color:var(--text-mid); margin-top:3px; }
+
+  /* =========================================================
+     7. LIGHTBOX
+     ========================================================= */
+  .lightbox{
+    position:fixed;
+    inset:0;
+    background: rgba(10,25,45,0.92);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:100;
+    opacity:0;
+    pointer-events:none;
+    transition: opacity .3s ease;
+  }
+  .lightbox.open{ opacity:1; pointer-events:auto; }
+
+  .lb-stage{
+    width:100%;
+    max-width:420px;
+    padding: 0 18px;
+    text-align:center;
+  }
+  .lb-img-box{
+    width:100%;
+    aspect-ratio: 1/1;
+    border-radius: var(--radius-lg);
+    overflow:hidden;
+    background: var(--bg-card);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    transform: scale(.92);
+    opacity:0;
+    transition: transform .3s ease, opacity .3s ease;
+  }
+  .lightbox.open .lb-img-box{ transform: scale(1); opacity:1; }
+  .lb-img-box svg{ width:100%; height:100%; display:block; }
+
+  .lb-info{
+    margin-top:16px;
+    color:#fff;
+  }
+  .lb-info .name{ font-size:15px; font-weight:700; }
+  .lb-info .cat{ font-size:12px; color:#b9d8ff; margin-top:2px; }
+
+  .lb-close{
+    position:absolute;
+    top:22px;
+    right:22px;
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    background: rgba(255,255,255,0.15);
+    border:none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    color:#fff;
+  }
+  .lb-close:hover{ background: rgba(255,255,255,0.28); }
+
+  .lb-arrow{
+    position:absolute;
+    top:50%;
+    transform: translateY(-50%);
+    width:44px;
+    height:44px;
+    border-radius:50%;
+    background: rgba(255,255,255,0.15);
+    border:none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    color:#fff;
+    transition: background .2s ease, transform .2s ease;
+}
+  .lb-arrow:hover{ background: var(--primary); }
+  .lb-arrow.prev{ left:14px; }
+  .lb-arrow.next{ right:14px; }
+
+  .lb-counter{
+    position:absolute;
+    top:26px;
+    left:22px;
+    color:#fff;
+    font-size:13px;
+    font-weight:600;
+    background: rgba(255,255,255,0.15);
+    padding:5px 12px;
+    border-radius:999px;
+  }
+
+  /* =========================================================
+     8. RESPONSIVE — MOBILE TWEAKS (≤768px, phone view)
+     ========================================================= */
+  @media (min-width:480px) and (max-width:768px){
+    .grid{ grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width:340px){
+    .grid{ gap:6px; }
+  }
+
+  /* =========================================================
+     9. DESKTOP / LAPTOP LAYOUT (≥769px)
+     ---------------------------------------------------------
+     Same HTML, same JS — only the shell changes shape:
+     - phone frame becomes a centered, max-width website body
+     - bottom nav (a mobile pattern) is hidden
+     - search + chips sit in one calm header row
+     - grid gets breathing room and more columns
+     - lightbox arrows move further from the image
+     ========================================================= */
+  @media (min-width:769px){
+    body{ background: var(--bg); }
+
+    .phone{
+      max-width: 1100px;
+      width: 92%;
+      overflow-x: visible;
+      padding-bottom: 60px;
+    }
+
+    .topbar{
+      padding: 36px 0 0;
+      background: transparent;
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      flex-wrap:wrap;
+      gap:18px;
+    }
+    .topbar h1{ font-size:30px; }
+    .topbar p{ margin-bottom:0; }
+    .topbar .search-wrap{
+      width: 320px;
+      margin-left:auto;
+    }
+
+    .chip-row{
+      padding: 22px 0 18px;
+      overflow-x: visible;
+      flex-wrap: wrap;
+    }
+    .chip{ padding:10px 20px; font-size:14px; }
+
+    .gallery-wrap{ padding: 4px 0 20px; }
+    .count-label{ font-size:13px; margin: 0 2px 16px; }
+
+    .grid{
+      grid-template-columns: repeat(5, 1fr);
+      gap: 18px;
+    }
+    .tile{ border-radius: var(--radius-md); }
+    .tile .badge{ font-size:11px; padding:4px 9px; }
+
+    /* bottom nav is a phone-app pattern — not needed on desktop */
+    .bottom-nav{ display:none; }
+
+    /* top tab switcher replaces it on desktop */
+    .desktop-tabs{
+      display:flex;
+      gap:6px;
+      padding-top:30px;
+      border-bottom:1px solid var(--primary-soft);
+    }
+    .dtab{
+      background:none;
+      border:none;
+      font-family:inherit;
+      font-size:14px;
+      font-weight:600;
+      color: var(--text-mid);
+      padding:10px 18px;
+      cursor:pointer;
+      border-bottom:3px solid transparent;
+      transition: color .2s ease, border-color .2s ease;
+    }
+    .dtab:hover{ color: var(--primary-dark); }
+    .dtab.active{ color: var(--primary-dark); border-bottom-color: var(--primary); }
+
+    /* Albums + Profile pages widen to match the gallery grid */
+    .view-page{ padding: 10px 0 40px; }
+    .page-header h1{ font-size:30px; }
+
+    .album-list{
+      display:grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap:14px;
+    }
+    .album-card{ padding:16px; }
+    .album-cover{ width:80px; height:80px; }
+
+    .profile-card{ max-width:420px; margin:0 auto 22px; }
+    .profile-stats{ max-width:420px; margin:0 auto; }
+
+    /* lightbox gets more room and arrows sit clear of the image */
+    .lb-stage{ max-width: 520px; }
+    .lb-arrow{ width:52px; height:52px; }
+    .lb-arrow.prev{ left: calc(50% - 320px); }
+    .lb-arrow.next{ right: calc(50% - 320px); }
+  }
+
+  @media (min-width:1100px){
+    .grid{ grid-template-columns: repeat(6, 1fr); }
+  }
+
+  /* reduced motion */
+  @media (prefers-reduced-motion: reduce){
+    .tile, .lb-img-box, .lb-arrow, .chip{ transition:none !important; animation:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="phone">
+
+  <!-- ============ DESKTOP TOP TABS (hidden on mobile) ============ -->
+  <div class="desktop-tabs" id="desktopTabs">
+    <button class="dtab active" data-tab="gallery" id="dtabGallery">Gallery</button>
+    <button class="dtab" data-tab="albums" id="dtabAlbums">Albums</button>
+    <button class="dtab" data-tab="profile" id="dtabProfile">Profile</button>
+  </div>
+
+  <!-- ============ TOP BAR + SEARCH (Gallery tab only) ============ -->
+  <div class="topbar" id="topbarGallery">
+    <h1>My Gallery</h1>
+    <p>All your photos, neatly sorted</p>
+
+    <div class="search-wrap">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8fa9c4" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input id="searchInput" type="text" placeholder="Search photos...">
+    </div>
+  </div>
+
+  <!-- ============ CATEGORY CHIPS (Gallery tab only) ============ -->
+  <div class="chip-row" id="chipRow">
+    <!-- filled by JS -->
+  </div>
+
+  <!-- ============ GALLERY GRID (Gallery tab) ============ -->
+  <div class="gallery-wrap" id="viewGallery">
+    <div class="count-label" id="countLabel"></div>
+    <div class="grid" id="grid"></div>
+
+    <div class="empty-state" id="emptyState">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#8fa9c4" stroke-width="1.5">
+        <rect x="3" y="3" width="18" height="18" rx="3"/>
+        <circle cx="8.5" cy="8.5" r="1.5"/>
+        <path d="M21 15l-5-5L5 21"/>
+      </svg>
+      <h3>No photos found</h3>
+      <p>Try a different search or category</p>
+    </div>
+  </div>
+
+  <!-- ============ ALBUMS VIEW (Albums tab) ============ -->
+  <div class="view-page" id="viewAlbums" style="display:none;">
+    <div class="page-header">
+      <h1>Albums</h1>
+      <p>Your photos, grouped by category</p>
+    </div>
+    <div class="album-list" id="albumList"><!-- filled by JS --></div>
+  </div>
+
+  <!-- ============ PROFILE VIEW (Profile tab) ============ -->
+  <div class="view-page" id="viewProfile" style="display:none;">
+    <div class="page-header">
+      <h1>Profile</h1>
+      <p>Your gallery, at a glance</p>
+    </div>
+    <div class="profile-card">
+      <div class="profile-avatar">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>
+      </div>
+      <div class="profile-name" id="profileName">My Gallery</div>
+      <div class="profile-sub">Local device storage</div>
+    </div>
+    <div class="profile-stats" id="profileStats"><!-- filled by JS --></div>
+  </div>
+
+  <!-- ============ BOTTOM NAV (real tabs) ============ -->
+  <div class="bottom-nav">
+    <button class="nav-item active" data-tab="gallery" id="navGallery">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      Gallery
+    </button>
+    <button class="nav-item" data-tab="albums" id="navAlbums">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      Albums
+    </button>
+    <button class="nav-item" data-tab="profile" id="navProfile">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0116 0v1"/></svg>
+      Profile
+    </button>
+  </div>
+
+  <!-- ============ LIGHTBOX ============ -->
+  <div class="lightbox" id="lightbox">
+    <button class="lb-close" id="lbClose">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="lb-counter" id="lbCounter"></div>
+    <button class="lb-arrow prev" id="lbPrev">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+    </button>
+    <div class="lb-stage">
+      <div class="lb-img-box" id="lbImgBox"></div>
+      <div class="lb-info">
+        <div class="name" id="lbName"></div>
+        <div class="cat" id="lbCat"></div>
+      </div>
+    </div>
+    <button class="lb-arrow next" id="lbNext">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+  </div>
+
+</div>
+
+<script>
+/* =====================================================================
+   STEP 1: PHOTO DATA
+   ---------------------------------------------------------------------
+   Each photo is just a plain object: id, name, category, and two hex
+   colors used to draw a placeholder picture (a gradient + icon SVG).
+   In a REAL app you would replace `colors` with a real image path,
+   e.g.  src: "photos/beach.jpg"   — see the buildTileSVG() function,
+   that is the ONLY place you'd need to swap in an <img> tag instead.
+   ===================================================================== */
+const photos = [
+  { id:1,  name:"Sunset Hills",        category:"Camera",     colors:["#ff9966","#ff5e62"], icon:"mountain" },
+  { id:2,  name:"Beach Walk",          category:"Camera",     colors:["#56ccf2","#2f80ed"], icon:"wave" },
+  { id:3,  name:"City Lights",         category:"Camera",     colors:["#373b44","#4286f4"], icon:"building" },
+  { id:4,  name:"Morning Coffee",      category:"Camera",     colors:["#d1913c","#ffd194"], icon:"cup" },
+  { id:5,  name:"Family Trip",         category:"Camera",     colors:["#43cea2","#185a9d"], icon:"heart" },
+  { id:6,  name:"Birthday Cake",       category:"Camera",     colors:["#f857a6","#ff5858"], icon:"star" },
+
+  { id:7,  name:"Bank OTP Page",       category:"Screenshots",colors:["#bdc3c7","#2c3e50"], icon:"doc" },
+  { id:8,  name:"Recipe Note",         category:"Screenshots",colors:["#f6d365","#fda085"], icon:"doc" },
+  { id:9,  name:"Flight Ticket",       category:"Screenshots",colors:["#a1c4fd","#c2e9fb"], icon:"plane" },
+  { id:10, name:"Group Chat Plan",     category:"Screenshots",colors:["#84fab0","#8fd3f4"], icon:"chat" },
+  { id:11, name:"Online Order",        category:"Screenshots",colors:["#fbc2eb","#a6c1ee"], icon:"cart" },
+
+  { id:12, name:"Amma - Good Morning", category:"WhatsApp",   colors:["#a8e063","#56ab2f"], icon:"chat" },
+  { id:13, name:"College Group Pic",   category:"WhatsApp",   colors:["#ffafbd","#ffc3a0"], icon:"heart" },
+  { id:14, name:"Funny Meme",          category:"WhatsApp",   colors:["#ffe259","#ffa751"], icon:"star" },
+  { id:15, name:"Cousin Wedding",      category:"WhatsApp",   colors:["#f78ca0","#f9748f"], icon:"heart" },
+  { id:16, name:"Shared Location",     category:"WhatsApp",   colors:["#30cfd0","#330867"], icon:"pin" },
+
+  { id:17, name:"Office Memo",         category:"Documents",  colors:["#e0eafc","#cfdef3"], icon:"doc" },
+  { id:18, name:"ID Card Scan",        category:"Documents",  colors:["#d3cce3","#e9e4f0"], icon:"doc" },
+  { id:19, name:"Invoice Copy",        category:"Documents",  colors:["#f5f7fa","#c3cfe2"], icon:"doc" },
+
+  { id:20, name:"Puppy Nap",           category:"Animals",    colors:["#fdfbfb","#ebedee"], icon:"paw" },
+  { id:21, name:"Parrot",              category:"Animals",    colors:["#a6c0fe","#f68084"], icon:"paw" },
+  { id:22, name:"Cat on Sofa",         category:"Animals",    colors:["#fccb90","#d57eeb"], icon:"paw" },
+];
+
+const categories = ["All", "Camera", "Screenshots", "WhatsApp", "Documents", "Animals"];
+
+/* =====================================================================
+   STEP 2: SVG ICON LIBRARY (so every placeholder tile looks different)
+   ===================================================================== */
+const icons = {
+  mountain:'<path d="M3 18l6-9 4 5 3-4 5 8z" fill="rgba(255,255,255,.85)"/>',
+  wave:'<path d="M2 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0 4 2 6 0" stroke="rgba(255,255,255,.85)" stroke-width="1.6" fill="none"/>',
+  building:'<rect x="6" y="6" width="5" height="14" fill="rgba(255,255,255,.85)"/><rect x="13" y="2" width="5" height="18" fill="rgba(255,255,255,.6)"/>',
+  cup:'<path d="M6 8h10v6a5 5 0 01-10 0z" fill="rgba(255,255,255,.85)"/><path d="M16 9h2a2 2 0 010 4h-2" stroke="rgba(255,255,255,.85)" stroke-width="1.4" fill="none"/>',
+  heart:'<path d="M12 19s-7-4.4-7-9.3C5 6.6 7 5 9.3 5 10.8 5 12 6 12 6s1.2-1 2.7-1C17 5 19 6.6 19 9.7 19 14.6 12 19 12 19z" fill="rgba(255,255,255,.85)"/>',
+  star:'<path d="M12 3l2.6 5.6 6.2.6-4.6 4.2 1.4 6.1L12 16.6 6.4 19.5l1.4-6.1-4.6-4.2 6.2-.6z" fill="rgba(255,255,255,.85)"/>',
+  doc:'<rect x="6" y="3" width="12" height="18" rx="1.5" fill="rgba(255,255,255,.9)"/><line x1="8.5" y1="8" x2="15.5" y2="8" stroke="#888" stroke-width="1"/><line x1="8.5" y1="11" x2="15.5" y2="11" stroke="#888" stroke-width="1"/><line x1="8.5" y1="14" x2="13" y2="14" stroke="#888" stroke-width="1"/>',
+  plane:'<path d="M2 13l20-9-7 20-3-8-8-3z" fill="rgba(255,255,255,.85)"/>',
+  chat:'<path d="M4 5h16v10H9l-5 4z" fill="rgba(255,255,255,.85)"/>',
+  cart:'<circle cx="9" cy="20" r="1.3" fill="rgba(255,255,255,.9)"/><circle cx="17" cy="20" r="1.3" fill="rgba(255,255,255,.9)"/><path d="M3 4h2l2.2 11h10.6L20 7H6" stroke="rgba(255,255,255,.85)" stroke-width="1.6" fill="none"/>',
+  pin:'<path d="M12 2C8 2 5 5 5 9c0 5.5 7 13 7 13s7-7.5 7-13c0-4-3-7-7-7z" fill="rgba(255,255,255,.85)"/><circle cx="12" cy="9" r="2.4" fill="#2f80ed"/>',
+  paw:'<circle cx="8" cy="9" r="2" fill="rgba(255,255,255,.85)"/><circle cx="16" cy="9" r="2" fill="rgba(255,255,255,.85)"/><circle cx="6" cy="14" r="1.6" fill="rgba(255,255,255,.85)"/><circle cx="18" cy="14" r="1.6" fill="rgba(255,255,255,.85)"/><ellipse cx="12" cy="17" rx="4" ry="3" fill="rgba(255,255,255,.85)"/>'
+};
+
+/* Builds one placeholder "photo" as an inline SVG gradient + icon.
+   --- TO USE REAL PHOTOS INSTEAD: ---
+   replace the returned string with:  `<img src="${photo.src}" alt="${photo.name}">`
+   and add a `src: "your/photo.jpg"` field to each object in `photos` above. */
+function buildTileSVG(photo, big=false){
+  const gid = 'g' + photo.id + (big ? 'b' : '');
+  return `
+  <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="${photo.colors[0]}"/>
+        <stop offset="1" stop-color="${photo.colors[1]}"/>
+      </linearGradient>
+    </defs>
+    <rect width="100" height="100" fill="url(#${gid})"/>
+    <g transform="translate(38,38) scale(${big ? 1.8 : 1})">${icons[photo.icon]}</g>
+  </svg>`;
+}
+
+/* =====================================================================
+   STEP 3: STATE
+   ===================================================================== */
+let activeCategory = "All";
+let searchTerm = "";
+let filtered = [...photos];
+let lightboxIndex = 0;
+
+/* =====================================================================
+   STEP 4: RENDER CATEGORY CHIPS
+   ===================================================================== */
+const chipRow = document.getElementById('chipRow');
+categories.forEach(cat => {
+  const btn = document.createElement('button');
+  btn.className = 'chip' + (cat === activeCategory ? ' active' : '');
+  btn.textContent = cat;
+  btn.dataset.cat = cat;
+  btn.addEventListener('click', () => {
+    activeCategory = cat;
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    applyFilters();
+  });
+  chipRow.appendChild(btn);
+});
+
+/* =====================================================================
+   STEP 5: FILTER LOGIC (search + category combined)
+   ===================================================================== */
+function applyFilters(){
+  filtered = photos.filter(p => {
+    const matchesCat = activeCategory === "All" || p.category === activeCategory;
+    const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
+  renderGrid();
+}
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchTerm = e.target.value;
+  applyFilters();
+});
+
+/* =====================================================================
+   STEP 6: RENDER GRID
+   ===================================================================== */
+const grid = document.getElementById('grid');
+const emptyState = document.getElementById('emptyState');
+const countLabel = document.getElementById('countLabel');
+
+function renderGrid(){
+  grid.innerHTML = "";
+  countLabel.textContent = `${filtered.length} photo${filtered.length !== 1 ? 's' : ''}`;
+
+  if(filtered.length === 0){
+    emptyState.classList.add('show');
+  } else {
+    emptyState.classList.remove('show');
+  }
+
+  filtered.forEach((photo, idx) => {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.style.animationDelay = (idx * 0.03) + 's';
+    tile.innerHTML = buildTileSVG(photo) + `<span class="badge">${photo.category}</span>`;
+    tile.addEventListener('click', () => openLightbox(idx));
+    grid.appendChild(tile);
+  });
+}
+
+/* =====================================================================
+   STEP 7: LIGHTBOX (full screen view + prev/next navigation)
+   ===================================================================== */
+const lightbox   = document.getElementById('lightbox');
+const lbImgBox    = document.getElementById('lbImgBox');
+const lbName      = document.getElementById('lbName');
+const lbCat       = document.getElementById('lbCat');
+const lbCounter   = document.getElementById('lbCounter');
+
+function openLightbox(index){
+  lightboxIndex = index;
+  updateLightbox();
+  lightbox.classList.add('open');
+}
+function closeLightbox(){
+  lightbox.classList.remove('open');
+}
+function updateLightbox(){
+  const photo = filtered[lightboxIndex];
+  lbImgBox.innerHTML = buildTileSVG(photo, true);
+  lbName.textContent = photo.name;
+  lbCat.textContent = photo.category;
+  lbCounter.textContent = `${lightboxIndex + 1} / ${filtered.length}`;
+}
+function showNext(){
+  lightboxIndex = (lightboxIndex + 1) % filtered.length;
+  updateLightbox();
+}
+function showPrev(){
+  lightboxIndex = (lightboxIndex - 1 + filtered.length) % filtered.length;
+  updateLightbox();
+}
+
+document.getElementById('lbClose').addEventListener('click', closeLightbox);
+document.getElementById('lbNext').addEventListener('click', showNext);
+document.getElementById('lbPrev').addEventListener('click', showPrev);
+
+// click outside the image (on dark backdrop) also closes
+lightbox.addEventListener('click', (e) => {
+  if(e.target === lightbox) closeLightbox();
+});
+
+// keyboard support: Esc to close, arrow keys to navigate
+document.addEventListener('keydown', (e) => {
+  if(!lightbox.classList.contains('open')) return;
+  if(e.key === 'Escape') closeLightbox();
+  if(e.key === 'ArrowRight') showNext();
+  if(e.key === 'ArrowLeft') showPrev();
+});
+
+// basic swipe support for mobile (left/right swipe to navigate)
+let touchStartX = 0;
+lightbox.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; });
+lightbox.addEventListener('touchend', (e) => {
+  const dx = e.changedTouches[0].screenX - touchStartX;
+  if(dx > 50) showPrev();
+  if(dx < -50) showNext();
+});
+
+/* =====================================================================
+   STEP 8: TABS — Gallery / Albums / Profile
+   ---------------------------------------------------------------------
+   One source of truth (`switchTab`) drives BOTH the bottom nav
+   (mobile) and the top tab row (desktop) — they stay in sync no
+   matter which one the person clicks.
+   ===================================================================== */
+const topbarGallery = document.getElementById('topbarGallery');
+const chipRowEl      = document.getElementById('chipRow');
+const viewGallery    = document.getElementById('viewGallery');
+const viewAlbums     = document.getElementById('viewAlbums');
+const viewProfile    = document.getElementById('viewProfile');
+
+const tabButtons = [
+  ...document.querySelectorAll('.nav-item'),   // bottom nav (mobile)
+  ...document.querySelectorAll('.dtab')        // top tabs (desktop)
+];
+
+function switchTab(tabName){
+  // toggle visibility of the three "pages"
+  topbarGallery.style.display = tabName === 'gallery' ? '' : 'none';
+  chipRowEl.style.display     = tabName === 'gallery' ? '' : 'none';
+  viewGallery.style.display   = tabName === 'gallery' ? '' : 'none';
+  viewAlbums.style.display    = tabName === 'albums'  ? '' : 'none';
+  viewProfile.style.display   = tabName === 'profile' ? '' : 'none';
+
+  // sync active state on every nav button (mobile + desktop)
+  tabButtons.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+
+  if(tabName === 'albums')  renderAlbums();
+  if(tabName === 'profile') renderProfile();
+
+  // scroll back to top when switching tabs, feels like a real app
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+tabButtons.forEach(btn => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+/* =====================================================================
+   STEP 9: ALBUMS VIEW — one card per category, with live photo count
+   ===================================================================== */
+const albumList = document.getElementById('albumList');
+
+function renderAlbums(){
+  albumList.innerHTML = "";
+  // skip "All" — that's the gallery tab's job, not a real album
+  categories.filter(c => c !== "All").forEach(cat => {
+    const photosInCat = photos.filter(p => p.category === cat);
+    const cover = photosInCat[0];
+    const card = document.createElement('div');
+    card.className = 'album-card';
+    card.innerHTML = `
+      <div class="album-cover">${cover ? buildTileSVG(cover) : ''}</div>
+      <div class="album-meta">
+        <div class="a-name">${cat}</div>
+        <div class="a-count">${photosInCat.length} photo${photosInCat.length !== 1 ? 's' : ''}</div>
+      </div>
+      <div class="album-arrow">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </div>`;
+    // tapping an album jumps to the Gallery tab, pre-filtered to that category
+    card.addEventListener('click', () => {
+      activeCategory = cat;
+      searchTerm = "";
+      document.getElementById('searchInput').value = "";
+      document.querySelectorAll('.chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.cat === cat);
+      });
+      applyFilters();
+      switchTab('gallery');
+    });
+    albumList.appendChild(card);
+  });
+}
+
+/* =====================================================================
+   STEP 10: PROFILE VIEW — simple stats pulled from the same photo data
+   ===================================================================== */
+const profileStats = document.getElementById('profileStats');
+
+function renderProfile(){
+  const totalPhotos = photos.length;
+  const totalAlbums = categories.length - 1; // minus "All"
+  const favoriteAlbum = categories
+    .filter(c => c !== "All")
+    .map(c => ({ name:c, count: photos.filter(p => p.category === c).length }))
+    .sort((a,b) => b.count - a.count)[0];
+
+  profileStats.innerHTML = `
+    <div class="stat-card"><div class="num">${totalPhotos}</div><div class="lbl">Photos</div></div>
+    <div class="stat-card"><div class="num">${totalAlbums}</div><div class="lbl">Albums</div></div>
+    <div class="stat-card"><div class="num">${favoriteAlbum ? favoriteAlbum.count : 0}</div><div class="lbl">${favoriteAlbum ? favoriteAlbum.name : '—'}</div></div>
+  `;
+}
+
+/* =====================================================================
+   STEP 11: INITIAL RENDER
+   ===================================================================== */
+applyFilters();
+</script>
+
+</body>
+</html>
